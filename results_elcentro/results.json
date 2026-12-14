@@ -1,0 +1,136 @@
+{
+  "motion": "External record: elcentro_NS.dat (acceleration input assumed in g)",
+  "assumptions": {
+    "mass_kg": 4000.0,
+    "height_m": 5.0,
+    "fixed_base_period_s": 4.0,
+    "fixed_base_damping_ratio": 0.02,
+    "integration_method": "Newmark average acceleration (beta=1/4, gamma=1/2)",
+    "structural_stiffness_N_per_m": 9869.604401089358,
+    "structural_damping_Ns_per_m": 251.32741228718345,
+    "equivalent_cantilever_EI_Nm2": 411233.51671205665,
+    "post_yield_ratio": 0.05,
+    "model_note": "massless member/base rotation; all 4,000 kg is lumped at the top; one translational inertia plus one massless internal rotational coordinate."
+  },
+  "fixed_base": {
+    "peak_top_displacement_m": 0.19784383004301548,
+    "peak_base_moment_kNm": 9.76692146209389,
+    "peak_ground_acceleration_g": 0.34873739
+  },
+  "rate_independent_parameters": {
+    "Ktheta_Nm_per_rad": 351069.5949674961,
+    "My_Nm": 4995.218123820165,
+    "theta_y_rad": 0.014228569478603376,
+    "theta_y_deg": 0.8152369796326318,
+    "post_yield_tangent_Nm_per_rad": 17553.479748374808,
+    "kinematic_hardening_modulus_Nm_per_rad": 18477.347103552427,
+    "linearized_initial_period_with_base_spring_s": 5.219691827120028
+  },
+  "rate_independent_response": {
+    "peak_top_displacement_m": 0.19784383004301398,
+    "peak_top_displacement_time_s": 28.9,
+    "peak_base_moment_kNm": 5.078799160288818,
+    "base_moment_reduction_percent": 48.00000000000006,
+    "top_displacement_difference_percent": -7.549516567451064e-13,
+    "peak_base_rotation_rad": 0.01899007760501298,
+    "peak_base_rotation_deg": 1.0880512993931462,
+    "peak_member_flexural_deformation_m": 0.10290265937025755,
+    "top_displacement_at_record_end_m": -0.07172258731318397,
+    "base_rotation_at_record_end_rad": -0.003745876937901762,
+    "plastic_dissipation_J": 28.982856569803094,
+    "rotational_dashpot_dissipation_J": 0.0,
+    "structural_viscous_dissipation_J": 63.6828926591005,
+    "max_newton_iterations": 3
+  },
+  "rate_dependent_parameters_same_spring": {
+    "Ktheta_Nm_per_rad": 351069.5949674961,
+    "My_Nm": 4995.218123820165,
+    "post_yield_ratio": 0.05,
+    "Ctheta_Nms_per_rad": 8939.913825335456,
+    "loss_factor_at_fixed_base_frequency": 0.04
+  },
+  "rate_dependent_response_same_spring": {
+    "peak_top_displacement_m": 0.19279768227665658,
+    "peak_top_displacement_time_s": 28.9,
+    "peak_base_moment_kNm": 5.170414402099336,
+    "base_moment_reduction_percent": 47.06198445266425,
+    "top_displacement_difference_percent": -2.550571208241248,
+    "peak_base_rotation_rad": 0.017935667322081794,
+    "peak_base_rotation_deg": 1.0276380403059941,
+    "peak_member_flexural_deformation_m": 0.10469719942325992,
+    "top_displacement_at_record_end_m": -0.059464042522208146,
+    "base_rotation_at_record_end_rad": -0.003067844682432486,
+    "plastic_dissipation_J": 19.52598240817853,
+    "rotational_dashpot_dissipation_J": 42.55946745601648,
+    "structural_viscous_dissipation_J": 60.030582449178475,
+    "max_newton_iterations": 3
+  },
+  "rate_dependent_retuned_parameters": {
+    "Ktheta_Nm_per_rad": 350708.2545909267,
+    "My_Nm": 4871.288909898617,
+    "post_yield_ratio": 0.05,
+    "Ctheta_Nms_per_rad": 8930.712368204302,
+    "loss_factor_at_fixed_base_frequency": 0.04
+  },
+  "rate_dependent_retuned_response": {
+    "peak_top_displacement_m": 0.19784383004306066,
+    "peak_top_displacement_time_s": 28.9,
+    "peak_base_moment_kNm": 5.078799160288985,
+    "base_moment_reduction_percent": 47.999999999998344,
+    "top_displacement_difference_percent": 2.284838984678572e-11,
+    "peak_base_rotation_rad": 0.019323710086736754,
+    "peak_base_rotation_deg": 1.1071670325043939,
+    "peak_member_flexural_deformation_m": 0.10286210223488224,
+    "top_displacement_at_record_end_m": -0.05329578542457923,
+    "base_rotation_at_record_end_rad": -0.0018265230461029878,
+    "plastic_dissipation_J": 28.91915586775308,
+    "rotational_dashpot_dissipation_J": 41.81659855338418,
+    "structural_viscous_dissipation_J": 58.61195551097681,
+    "max_newton_iterations": 3
+  },
+  "optimization_rate_dependent_retuned": {
+    "method": "bounded scipy least_squares in log(Ktheta factor, My/reference peak moment)",
+    "targets": {
+      "peak_top_displacement_ratio": 1.0,
+      "base_moment_reduction": 0.48
+    },
+    "residuals": [
+      2.284838984678572e-13,
+      -1.6542323066914832e-14
+    ],
+    "success": true,
+    "targets_met": true,
+    "message": "`gtol` termination condition is satisfied."
+  },
+  "optimization": {
+    "method": "bounded scipy least_squares in log(Ktheta factor, My/reference peak moment)",
+    "targets": {
+      "peak_top_displacement_ratio": 1.0,
+      "base_moment_reduction": 0.48
+    },
+    "residuals": [
+      -7.549516567451064e-15,
+      5.551115123125783e-16
+    ],
+    "success": true,
+    "targets_met": true,
+    "message": "`gtol` termination condition is satisfied."
+  },
+  "numerical": {
+    "dt_s": 0.019999999999999574,
+    "samples": 2688,
+    "max_equilibrium_force_residual_N": 5.546780812437646e-10,
+    "max_equilibrium_moment_residual_Nm": 4.547473508864641e-12,
+    "max_newton_iterations": 3
+  },
+  "time_step_check_half_vs_full": {
+    "fine_dt_s": 0.009999999999999787,
+    "coarse_dt_s": 0.019999999999999574,
+    "RI_peak_displacement_change_percent": 0.05638030648038583,
+    "RI_peak_moment_change_percent": 0.006708228559659801,
+    "RD_peak_displacement_change_percent": 0.06971775404764902,
+    "RD_peak_moment_change_percent": 0.009466971348137676,
+    "RD_retuned_peak_displacement_change_percent": 0.04323123112632832,
+    "RD_retuned_peak_moment_change_percent": 0.01723598708538443
+  }
+}

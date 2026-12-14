@@ -1,0 +1,19 @@
+# Local input is fetched from the documented source.
+/ground_motions/elcentro_NS.dat
+
+# These outputs contain the accelerogram samples or the earlier synthetic case.
+/results_elcentro/*.csv
+/results_elcentro/01_ground_motion.png
+/baseline_results/
+/results_synthetic/
+
+# Interview preparation files stay out of the public project.
+/Interview_Notes_and_QA.docx
+/Interview_Run_Sheet.txt
+/README_FIRST.md
+/decisions.tsv
+
+# Local Python environments and caches.
+/.venv/
+__pycache__/
+**/__pycache__/

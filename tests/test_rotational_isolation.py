@@ -1,0 +1,90 @@
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+import rotational_isolation as model
+
+
+class ElCentroDesignTests(unittest.TestCase):
+    def setUp(self):
+        project = Path(__file__).resolve().parents[1]
+        self.time, self.acceleration = model.read_two_column_record(
+            project / "ground_motions" / "elcentro_NS.dat"
+        )
+        self.dt = float(np.median(np.diff(self.time)))
+        self.fixed = model.fixed_base_newmark(self.acceleration, self.dt)
+
+    def test_rate_independent_design_meets_both_targets(self):
+        ktheta, my, fit = model.tune_rate_independent(
+            self.acceleration, self.dt, self.fixed
+        )
+        isolated = model.isolated_newmark(
+            self.acceleration, self.dt, ktheta, my, model.POST_YIELD_RATIO
+        )
+
+        metrics = model.response_metrics(
+            self.time, isolated, self.fixed, self.dt, 0.0, my
+        )
+        self.assertLessEqual(
+            abs(metrics["top_displacement_difference_percent"]),
+            model.TARGET_DISP_TOL * 100.0,
+        )
+        self.assertGreaterEqual(metrics["base_moment_reduction_percent"], 35.0)
+        self.assertLessEqual(metrics["base_moment_reduction_percent"], 60.0)
+        self.assertLessEqual(
+            np.max(np.abs(fit.fun)), model.TUNING_RESIDUAL_TOL
+        )
+        self.assertLess(isolated["max_force_residual_N"], 1e-6)
+        self.assertLess(isolated["max_moment_residual_Nm"], 1e-6)
+
+    def test_retuned_rate_dependent_design_meets_both_targets(self):
+        ktheta, my, ctheta, fit = model.tune_rate_dependent(
+            self.acceleration, self.dt, self.fixed
+        )
+        isolated = model.isolated_newmark(
+            self.acceleration,
+            self.dt,
+            ktheta,
+            my,
+            model.POST_YIELD_RATIO,
+            ctheta,
+        )
+
+        metrics = model.response_metrics(
+            self.time, isolated, self.fixed, self.dt, ctheta, my
+        )
+        self.assertLessEqual(
+            abs(metrics["top_displacement_difference_percent"]),
+            model.TARGET_DISP_TOL * 100.0,
+        )
+        self.assertGreaterEqual(metrics["base_moment_reduction_percent"], 35.0)
+        self.assertLessEqual(metrics["base_moment_reduction_percent"], 60.0)
+        self.assertLessEqual(
+            np.max(np.abs(fit.fun)), model.TUNING_RESIDUAL_TOL
+        )
+        self.assertLess(isolated["max_force_residual_N"], 1e-6)
+        self.assertLess(isolated["max_moment_residual_Nm"], 1e-6)
+
+
+class ConstitutiveTests(unittest.TestCase):
+    def test_bilinear_spring_yields_and_unloads_elastically(self):
+        moment, plastic_rotation, tangent = model.bilinear_kinematic(
+            0.11, 0.0, 1000.0, 100.0, 0.05
+        )
+        self.assertAlmostEqual(moment, 100.5)
+        self.assertAlmostEqual(plastic_rotation, 0.0095)
+        self.assertAlmostEqual(tangent, 50.0)
+
+        moment, plastic_rotation_after_unloading, tangent = (
+            model.bilinear_kinematic(
+                0.0, plastic_rotation, 1000.0, 100.0, 0.05
+            )
+        )
+        self.assertAlmostEqual(moment, -9.5)
+        self.assertAlmostEqual(plastic_rotation_after_unloading, plastic_rotation)
+        self.assertAlmostEqual(tangent, 1000.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

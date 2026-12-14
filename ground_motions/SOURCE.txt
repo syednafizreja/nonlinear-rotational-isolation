@@ -1,0 +1,25 @@
+Input file: elcentro_NS.dat
+Status: Not included in this public repository.
+Source page: https://www.vibrationdata.com/elcentro.htm
+Data URL: https://www.vibrationdata.com/elcentro_NS.dat
+Retrieved for this analysis: 2026-12-14
+
+The source page describes the file as the corrected El Centro north-south
+component. It contains time in seconds and acceleration in g. The page links
+the record to PEER and cites CIT-SMARTS as the original data source. It also
+notes that different El Centro versions exist online.
+
+The file used for the saved results has 2,688 samples at 0.02 s spacing, covers
+53.74 s, and has a peak absolute acceleration of 0.34873739 g. The analysis
+does not scale the record. Expected SHA-256:
+FD6E0EC6EC0D8EB8FF01152CE86B8F2A815F18FD95BDC32FC7A655CD70DD45B0
+
+The source page provides the data link but does not state redistribution
+terms. The raw file is therefore omitted from this public repository. Download
+it from the URL above and check the SHA-256 before running the model.
+
+The recording instrument sat on the concrete floor of the El Centro Terminal
+Substation building, not at a free-field site. The source warns that
+soil-structure interaction with the massive foundation and soft soil may have
+under-represented high-frequency motion. Treat this as a documented
+demonstration record, not a modern free-field design record.
