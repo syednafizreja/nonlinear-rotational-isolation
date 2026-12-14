@@ -39,16 +39,72 @@ k = m (2 pi / T)^2 = 9,869.6 N/m
 c = 2 zeta m (2 pi / T) = 251.3 N s/m
 ```
 
+This is an in-plane (2D) SDOF model of the inverted-pendulum-like
+structure: every property is evaluated in one lateral direction, one vertical
+plane, and one translational degree of freedom. The vertical load path,
+torsion, axial deformation, P-delta effects, soil-foundation interaction, and
+three-dimensional modes are outside the requested demonstrator. The 4,000 kg
+is lumped at the top, while the 5 m member is massless.
+
 For the isolated structure, translation and base-moment equilibrium are:
 
 ```text
-m (u_ddot + a_g) + c delta_dot + k delta = 0
-M_iso(theta, history, theta_dot) - h (c delta_dot + k delta) = 0
+m (u_ddot + a_g) + c_s delta_dot + k_s delta = 0
+M_iso(theta, history, theta_dot) + c_theta theta_dot
+    - h (c_s delta_dot + k_s delta) = 0
+
+u = delta + h theta
+delta_dot = u_dot - h theta_dot
+M_iso = bilinear_kinematic(theta, history)
 ```
 
 The base coordinate has no rotational inertia, so its moment equilibrium is quasi-static. The rate-independent spring uses bilinear kinematic hardening with a 5% post-yield tangent. The rate-dependent version adds a linear rotational dashpot in parallel. It is not a Perzyna model.
 
 The solver uses Newmark average acceleration and Newton iterations. Bounded least squares tunes spring stiffness and yield moment to match the fixed-base peak displacement and target 48% moment reduction. The code checks the final residuals directly and uses a deterministic alternate starting point if needed.
+
+### Fixed-base change from the isolated model
+
+The fixed-base reference has `theta = theta_dot = theta_ddot = 0`, so
+`u = delta` and the moment equation is not required. Its equation of motion
+reduces to:
+
+```text
+m (u_ddot + a_g) + c_s u_dot + k_s u = 0
+M_fixed = h (c_s u_dot + k_s u)
+```
+
+For the isolated model, the base rotation releases the fictitious rotational
+constraint. The same top translation now contains member flexure and rigid
+geometric rotation, and the transmitted moment is supplied by the nonlinear
+spring and optional dashpot instead of an infinitely stiff base:
+
+```text
+Fixed:       m(u_ddot+a_g) + c_s u_dot + k_s u = 0
+Isolated:    m(u_ddot+a_g) + c_s delta_dot + k_s delta = 0
+             M_spring(theta,history) + c_theta theta_dot
+                 - h(c_s delta_dot+k_s delta) = 0
+```
+
+The Newmark average-acceleration scheme uses `beta = 0.25`,
+`gamma = 0.5`. At each time step, a Newton iteration solves the translation
+and quasi-static rotation equations together. The implementation checks both
+force and moment residuals and uses a 40-iteration safety limit.
+
+### Parameter tuning
+
+The rate-independent parameters are chosen in normalized logarithmic space:
+
+```text
+Ktheta = k_factor * h^2 * k_s
+My = my_ratio * peak_fixed_base_moment
+```
+
+A bounded `scipy.optimize.least_squares` loop minimizes
+`(u_peak/u_fixed_peak - 1, moment_reduction - 48%)` from two deterministic
+starting points. The 48% target is a mid-range design choice inside the
+required 35-60% interval. The rate-dependent extension first keeps the
+rate-independent parameters and adds a chosen loss factor, then performs a
+second bounded retuning of `Ktheta` and `My` with the same two targets.
 
 ## Figures
 
@@ -80,6 +136,10 @@ The eight saved response figures and full metrics are in [`results_elcentro`](re
 | Retuned rate-dependent peak moment change when halving the time step | 0.0172% |
 
 The tests cover spring yield and unloading, both tuned design targets, and equilibrium residuals.
+
+For the interview submission, [AI assistance and declared scope](AI_DISCLOSURE.md)
+documents which parts were supported by AI and which conclusions require your
+own review.
 
 ## Run it again
 

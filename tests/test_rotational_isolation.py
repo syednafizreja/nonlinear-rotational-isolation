@@ -68,6 +68,18 @@ class ElCentroDesignTests(unittest.TestCase):
 
 
 class ConstitutiveTests(unittest.TestCase):
+    def test_fixed_base_properties_and_synthetic_motion_are_deterministic(self):
+        self.assertAlmostEqual(model.K_STRUCT, 9869.604401089358)
+        self.assertAlmostEqual(model.C_STRUCT, 251.32741228718345)
+        time_a, acceleration_a = model.synthetic_ground_motion(
+            dt=0.01, duration=20.0, seed=14, pga_g=0.30
+        )
+        time_b, acceleration_b = model.synthetic_ground_motion(
+            dt=0.01, duration=20.0, seed=14, pga_g=0.30
+        )
+        np.testing.assert_array_equal(time_a, time_b)
+        np.testing.assert_array_equal(acceleration_a, acceleration_b)
+
     def test_bilinear_spring_yields_and_unloads_elastically(self):
         moment, plastic_rotation, tangent = model.bilinear_kinematic(
             0.11, 0.0, 1000.0, 100.0, 0.05
