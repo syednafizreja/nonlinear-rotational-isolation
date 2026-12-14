@@ -136,7 +136,8 @@ def isolated_newmark(ag: np.ndarray, dt: float, ktheta: float, my: float,
     n = len(ag)
     u = np.zeros(n); v = np.zeros(n); a = np.zeros(n)
     th = np.zeros(n); vth = np.zeros(n); ath = np.zeros(n)
-    p = np.zeros(n); fs = np.zeros(n); mh = np.zeros(n)
+    p = np.zeros(n); fs = np.zeros(n)
+    mh = np.zeros(n); m_device = np.zeros(n)
     delta = np.zeros(n); delta_dot = np.zeros(n)
     force_residual_max = 0.0; moment_residual_max = 0.0
     iteration_counts = []
@@ -168,9 +169,9 @@ def isolated_newmark(ag: np.ndarray, dt: float, ktheta: float, my: float,
             f_struct = K_STRUCT*d + C_STRUCT*dd
             m_h, p_try, kt = bilinear_kinematic(
                 thi, p[i-1], ktheta, my, alpha)
-            m_total = m_h + ctheta*vthi
+            m_device_trial = m_h + ctheta*vthi
             r1 = MASS*(ai + ag[i]) + f_struct
-            r2 = m_total - HEIGHT*f_struct
+            r2 = m_device_trial - HEIGHT*f_struct
 
             d_struct = K_STRUCT + C_STRUCT*v_fac
             jac = np.array([
@@ -203,13 +204,16 @@ def isolated_newmark(ag: np.ndarray, dt: float, ktheta: float, my: float,
         delta[i] = u[i] - HEIGHT*th[i]
         delta_dot[i] = v[i] - HEIGHT*vth[i]
         fs[i] = K_STRUCT*delta[i] + C_STRUCT*delta_dot[i]
-        m_h, _, _ = bilinear_kinematic(th[i], p[i-1], ktheta, my, alpha)
-        mh[i] = m_h + ctheta*vth[i]
+        mh[i], _, _ = bilinear_kinematic(
+            th[i], p[i-1], ktheta, my, alpha
+        )
+        m_device[i] = mh[i] + ctheta*vth[i]
         iteration_counts.append(iteration+1)
 
     return {"u":u, "v":v, "a":a, "theta":th, "theta_dot":vth,
             "theta_acc":ath, "p":p, "delta":delta,
-            "delta_dot":delta_dot, "Fs":fs, "M":mh,
+            "delta_dot":delta_dot, "Fs":fs, "M_h":mh,
+            "M_device":m_device,
             "iterations":np.asarray(iteration_counts),
             "max_force_residual_N":float(force_residual_max),
             "max_moment_residual_Nm":float(moment_residual_max)}
@@ -220,7 +224,8 @@ def response_metrics(t: np.ndarray, response: dict, reference: dict,
     u_ref = float(np.max(np.abs(reference["u"])))
     m_ref = float(np.max(np.abs(reference["M"])))
     u_peak = float(np.max(np.abs(response["u"])))
-    m_peak = float(np.max(np.abs(response["M"])))
+    m_peak = float(np.max(np.abs(response["M_device"])))
+    m_h_peak = float(np.max(np.abs(response["M_h"])))
     theta = response["theta"]
     dp = np.diff(response["p"])
     plastic_diss = float(my*np.sum(np.abs(dp)))
@@ -231,6 +236,7 @@ def response_metrics(t: np.ndarray, response: dict, reference: dict,
         "peak_top_displacement_m":u_peak,
         "peak_top_displacement_time_s":float(t[ipeak]),
         "peak_base_moment_kNm":m_peak/1000.0,
+        "peak_hysteretic_spring_moment_kNm":m_h_peak/1000.0,
         "base_moment_reduction_percent":100.0*(1.0-m_peak/m_ref),
         "top_displacement_difference_percent":100.0*(u_peak/u_ref-1.0),
         "peak_base_rotation_rad":float(np.max(np.abs(theta))),
@@ -256,7 +262,7 @@ def tune_rate_independent(ag, dt, reference):
         except RuntimeError:
             return np.array([10.0, 10.0])
         u_ratio = np.max(np.abs(out["u"]))/u_ref
-        reduction = 1.0 - np.max(np.abs(out["M"]))/m_ref
+        reduction = 1.0 - np.max(np.abs(out["M_device"]))/m_ref
         return np.array([u_ratio-1.0, reduction-TARGET_REDUCTION])
     solution = None
     for start in TUNING_STARTS:
@@ -290,7 +296,7 @@ def tune_rate_dependent(ag, dt, reference, loss_factor=RATE_LOSS_FACTOR):
         except RuntimeError:
             return np.array([10.0,10.0])
         u_ratio = np.max(np.abs(out["u"]))/u_ref
-        reduction = 1.0 - np.max(np.abs(out["M"]))/m_ref
+        reduction = 1.0 - np.max(np.abs(out["M_device"]))/m_ref
         return np.array([u_ratio-1.0, reduction-TARGET_REDUCTION])
     solution = None
     for start in TUNING_STARTS:
@@ -333,27 +339,28 @@ def save_figures(out_dir: Path, t, ag, reference, ri, rd, k0, my, ctheta):
     # Base moment time history
     fig, ax = plt.subplots(figsize=(9,3.6))
     ax.plot(t, reference["M"]/1000, label="Fixed base", lw=1.1)
-    ax.plot(t, ri["M"]/1000, label="Rate-independent", lw=1.0)
-    ax.plot(t, rd["M"]/1000, label="Rate-dependent (same spring parameters)", lw=1.0)
+    ax.plot(t, ri["M_device"]/1000, label="Rate-independent", lw=1.0)
+    ax.plot(t, rd["M_device"]/1000, label="Rate-dependent (same spring parameters)", lw=1.0)
     ax.set(xlabel="Time (s)", ylabel="Transmitted base moment (kN m)",
            title="Transmitted base moment time histories")
     ax.legend(ncol=3,fontsize=8); fig.tight_layout(); fig.savefig(out_dir/"03_base_moment.png"); plt.close(fig)
     # M-u loops
     fig, ax = plt.subplots(figsize=(6.6,5.0))
     ax.plot(reference["u"], reference["M"]/1000, label="Fixed base", lw=1.0)
-    ax.plot(ri["u"], ri["M"]/1000, label="Rate-independent", lw=0.85)
-    ax.plot(rd["u"], rd["M"]/1000, label="Rate-dependent", lw=0.85)
+    ax.plot(ri["u"], ri["M_device"]/1000, label="Rate-independent", lw=0.85)
+    ax.plot(rd["u"], rd["M_device"]/1000, label="Rate-dependent", lw=0.85)
     ax.set(xlabel="Top displacement relative to ground (m)", ylabel="Base moment (kN m)",
            title="Base moment - top displacement response")
     ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(out_dir/"04_moment_vs_top_displacement.png"); plt.close(fig)
     # Rotational spring loops
     fig, ax = plt.subplots(figsize=(6.6,5.0))
-    ax.plot(ri["theta"], ri["M"]/1000, label="Rate-independent", lw=0.9)
-    ax.plot(rd["theta"], rd["M"]/1000, label="Rate-dependent", lw=0.9)
+    ax.plot(ri["theta"], ri["M_h"]/1000, label="Rate-independent spring", lw=0.9)
+    ax.plot(rd["theta"], rd["M_h"]/1000,
+            label="Rate-dependent spring (hysteretic component)", lw=0.9)
     ax.axhline(my/1000, color="0.5", ls="--", lw=0.7)
     ax.axhline(-my/1000, color="0.5", ls="--", lw=0.7)
     ax.set(xlabel="Base rotation (rad)", ylabel="Rotational spring moment (kN m)",
-           title="Rotational constitutive response")
+           title="Hysteretic spring moment-rotation response")
     ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(out_dir/"05_moment_vs_rotation.png"); plt.close(fig)
     # Decomposition at each time
     fig, ax = plt.subplots(figsize=(9,3.6))
@@ -476,19 +483,19 @@ def main():
         results["time_step_check_half_vs_full"] = {
             "fine_dt_s":dt_fine,"coarse_dt_s":dt,
             "RI_peak_displacement_change_percent":100*(np.max(np.abs(ri_f["u"]))/np.max(np.abs(ri["u"]))-1),
-            "RI_peak_moment_change_percent":100*(np.max(np.abs(ri_f["M"]))/np.max(np.abs(ri["M"]))-1),
+            "RI_peak_moment_change_percent":100*(np.max(np.abs(ri_f["M_device"]))/np.max(np.abs(ri["M_device"]))-1),
             "RD_peak_displacement_change_percent":100*(np.max(np.abs(rd_f["u"]))/np.max(np.abs(rd["u"]))-1),
-            "RD_peak_moment_change_percent":100*(np.max(np.abs(rd_f["M"]))/np.max(np.abs(rd["M"]))-1),
+            "RD_peak_moment_change_percent":100*(np.max(np.abs(rd_f["M_device"]))/np.max(np.abs(rd["M_device"]))-1),
             "RD_retuned_peak_displacement_change_percent":100*(np.max(np.abs(rd_tuned_f["u"]))/np.max(np.abs(rd_tuned["u"]))-1),
-            "RD_retuned_peak_moment_change_percent":100*(np.max(np.abs(rd_tuned_f["M"]))/np.max(np.abs(rd_tuned["M"]))-1),
+            "RD_retuned_peak_moment_change_percent":100*(np.max(np.abs(rd_tuned_f["M_device"]))/np.max(np.abs(rd_tuned["M_device"]))-1),
         }
 
     args.out.mkdir(parents=True, exist_ok=True)
     save_figures(args.out,t,ag,ref,ri,rd,k0,my,ctheta)
     fig, ax = plt.subplots(figsize=(6.6,5.0))
     ax.plot(ref["u"],ref["M"]/1000,label="Fixed base",lw=1.0)
-    ax.plot(ri["u"],ri["M"]/1000,label="Rate-independent",lw=0.9)
-    ax.plot(rd_tuned["u"],rd_tuned["M"]/1000,
+    ax.plot(ri["u"],ri["M_device"]/1000,label="Rate-independent",lw=0.9)
+    ax.plot(rd_tuned["u"],rd_tuned["M_device"]/1000,
             label="Rate-dependent, retuned",lw=0.9)
     ax.set(xlabel="Top displacement relative to ground (m)",
            ylabel="Base moment (kN m)",
@@ -497,14 +504,32 @@ def main():
     fig.savefig(args.out/"08_moment_vs_top_displacement_retuned.png"); plt.close(fig)
     (args.out/"results.json").write_text(json.dumps(results,indent=2),encoding="utf-8")
     np.savetxt(args.out/"response_histories.csv",
-        np.column_stack([t,ag/G,ref["u"],ref["M"]/1000,ri["u"],ri["theta"],ri["M"]/1000,rd["u"],rd["theta"],rd["M"]/1000]),
-        delimiter=",",header="time_s,ag_g,fixed_top_u_m,fixed_M_kNm,RI_top_u_m,RI_theta_rad,RI_M_kNm,RD_top_u_m,RD_theta_rad,RD_M_kNm",comments="")
+        np.column_stack([
+            t,ag/G,ref["u"],ref["M"]/1000,ri["u"],ri["theta"],
+            ri["M_h"]/1000,ri["M_device"]/1000,rd["u"],rd["theta"],
+            rd["M_h"]/1000,rd["M_device"]/1000,
+        ]),
+        delimiter=",",
+        header=(
+            "time_s,ag_g,fixed_top_u_m,fixed_M_kNm,RI_top_u_m,RI_theta_rad,"
+            "RI_M_h_kNm,RI_M_device_kNm,RD_top_u_m,RD_theta_rad,"
+            "RD_M_h_kNm,RD_M_device_kNm"
+        ),
+        comments="")
     ground_motion_name = "ground_motion.csv" if args.record else "synthetic_ground_motion.csv"
     np.savetxt(args.out/ground_motion_name,np.column_stack([t,ag/G]),
         delimiter=",",header="time_s,acceleration_g",comments="")
     np.savetxt(args.out/"rate_dependent_retuned_histories.csv",
-        np.column_stack([t,ag/G,rd_tuned["u"],rd_tuned["theta"],rd_tuned["M"]/1000]),
-        delimiter=",",header="time_s,ag_g,RD_tuned_top_u_m,RD_tuned_theta_rad,RD_tuned_M_kNm",comments="")
+        np.column_stack([
+            t,ag/G,rd_tuned["u"],rd_tuned["theta"],
+            rd_tuned["M_h"]/1000,rd_tuned["M_device"]/1000,
+        ]),
+        delimiter=",",
+        header=(
+            "time_s,ag_g,RD_tuned_top_u_m,RD_tuned_theta_rad,"
+            "RD_tuned_M_h_kNm,RD_tuned_M_device_kNm"
+        ),
+        comments="")
     print(json.dumps(results,indent=2))
 
 if __name__ == "__main__":

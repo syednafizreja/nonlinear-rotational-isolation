@@ -7,7 +7,7 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RESULTS = ROOT / "results_elcentro" / "results.json"
+RESULTS = ROOT / "results_opensees_elcentro" / "results.json"
 OUTPUT = ROOT / "assets" / "readme_board.svg"
 TEXT_STYLES = {
     "eyebrow": 'fill="#9fd8dc" font-family="Segoe UI Mono, Consolas, monospace" font-size="12" letter-spacing="2"',
@@ -36,7 +36,7 @@ def main() -> None:
     isolated_moment = isolated["peak_base_moment_kNm"]
     top = fixed["peak_top_displacement_m"]
     pga = fixed["peak_ground_acceleration_g"]
-    dt = data["numerical"]["dt_s"]
+    dt = data["time_step_s"]
     bar_width = 274
     isolated_width = bar_width * isolated_moment / fixed_moment
 

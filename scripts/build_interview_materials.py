@@ -25,6 +25,7 @@ from reportlab.platypus import (
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results_elcentro" / "results.json"
+OPENSEES_RESULTS = ROOT / "results_opensees_elcentro" / "results.json"
 PPTX_OUTPUT = ROOT / "Interview_Presentation.pptx"
 PDF_OUTPUT = ROOT / "Candidate_Study_Guide.pdf"
 
@@ -39,6 +40,45 @@ MUTED = RGBColor(166, 178, 190)
 
 def load_results():
     data = json.loads(RESULTS.read_text(encoding="utf-8"))
+    opensees = json.loads(OPENSEES_RESULTS.read_text(encoding="utf-8"))
+    data = dict(data)
+    data["fixed_base"] = opensees["fixed_base"]
+    data["rate_independent_parameters"] = opensees["rate_independent_parameters"]
+    data["rate_independent_response"] = opensees["rate_independent_response"]
+    data["rate_dependent_parameters_same_spring"] = opensees[
+        "rate_dependent_parameters_same_spring"
+    ]
+    data["rate_dependent_response_same_spring"] = opensees[
+        "rate_dependent_response_same_spring"
+    ]
+    data["rate_dependent_retuned_parameters"] = opensees[
+        "rate_dependent_retuned_parameters"
+    ]
+    data["rate_dependent_retuned_response"] = opensees[
+        "rate_dependent_retuned_response"
+    ]
+    data["numerical"] = {
+        "max_equilibrium_force_residual_N": max(
+            opensees["equilibrium"][key]
+            for key in (
+                "rate_independent_max_force_residual_N",
+                "rate_dependent_same_spring_max_force_residual_N",
+                "rate_dependent_retuned_max_force_residual_N",
+            )
+        ),
+        "max_equilibrium_moment_residual_Nm": max(
+            opensees["equilibrium"][key]
+            for key in (
+                "rate_independent_max_moment_residual_Nm",
+                "rate_dependent_same_spring_max_moment_residual_Nm",
+                "rate_dependent_retuned_max_moment_residual_Nm",
+            )
+        ),
+        "max_newton_iterations": opensees["equilibrium"][
+            "maximum_newton_iterations"
+        ],
+    }
+    data["opensees"] = opensees
     fixed = data["fixed_base"]
     ri = data["rate_independent_response"]
     rd_same = data["rate_dependent_response_same_spring"]
@@ -184,12 +224,13 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
     ], x=7.15, y=4.95, w=5.35, h=1.8, size=13)
     add_footer(slide, 5)
 
+    ri_params = data["rate_independent_parameters"]
     slide = prs.slides.add_slide(blank)
     add_header(slide, "05 / Constitutive model", "Bilinear kinematic hardening")
     add_box(slide, 0.75, 1.75, 3.8, 1.25,
-            f"K_theta\n351.07 kN m/rad", title=True)
+            f"K_theta\n{ri_params['Ktheta_Nm_per_rad']/1000:.2f} kN m/rad", title=True)
     add_box(slide, 4.75, 1.75, 3.8, 1.25,
-            f"M_y\n4.995 kN m", title=True)
+            f"M_y\n{ri_params['My_Nm']/1000:.3f} kN m", title=True)
     add_box(slide, 8.75, 1.75, 3.8, 1.25,
             "alpha\n0.05 = post-yield / initial stiffness", title=True)
     add_box(slide, 1.25, 3.55, 10.8, 1.65,
@@ -205,15 +246,14 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
     add_footer(slide, 6)
 
     slide = prs.slides.add_slide(blank)
-    add_header(slide, "06 / Numerical solution", "Newmark + Newton + residual checks")
+    add_header(slide, "06 / OpenSeesPy solution", "Newmark + Newton + equilibrium checks")
     add_bullets(slide, [
-        "Newmark average acceleration: beta = 0.25, gamma = 0.50.",
-        "Predict u and theta at the next step.",
-        "Solve translational and moment equilibrium simultaneously.",
-        "Apply the bilinear return map.",
-        "Converge when force and moment residuals are small.",
+        "2D, three-DOF nodes; the 4,000 kg mass is at the top node.",
+        "A rigid link maps base rotation into member deformation.",
+        "Steel01 models the base spring; UniformExcitation applies the record.",
+        "Newmark average acceleration and Newton equilibrium iterations.",
+        "Least-squares parameter evaluations run the OpenSees model.",
     ])
-    ri_params = data["rate_independent_parameters"]
     numerical = data["numerical"]
     add_box(slide, 7.15, 1.75, 5.35, 1.15,
             f"Max force residual\n{numerical['max_equilibrium_force_residual_N']:.2e} N",
@@ -235,7 +275,7 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
             "r2 = 1 - M_peak/M_fixed_peak - 0.48",
             title=True)
     add_bullets(slide, [
-        "Optimization: bounded scipy least_squares in log coordinates.",
+        "Optimization: bounded scipy least_squares calls OpenSeesPy in log coordinates.",
         "Two deterministic starting points.",
         "48% is deliberately between 35% and 60%.",
         "A successful optimizer status is not sufficient; check physical residuals.",
@@ -262,24 +302,16 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
     add_footer(slide, 9)
 
     slide = prs.slides.add_slide(blank)
-    add_header(slide, "09 / Response plots", "Read the correct moment-displacement loop")
+    add_header(slide, "09 / OpenSeesPy response", "Moment-displacement and spring constitutive loops")
     slide.shapes.add_picture(
-        str(ROOT / "results_elcentro" / "04_moment_vs_top_displacement.png"),
+        str(ROOT / "results_opensees_elcentro" / "opensees_comparison.png"),
         Inches(0.75),
         Inches(1.55),
-        width=Inches(6.0),
-    )
-    slide.shapes.add_picture(
-        str(ROOT / "results_elcentro" / "05_moment_vs_rotation.png"),
-        Inches(7.05),
-        Inches(1.55),
-        width=Inches(5.55),
+        width=Inches(11.8),
     )
     add_bullets(slide, [
-        "Left: requested structural response loop.",
-        "Right: device constitutive loop.",
-        "Do not interpret structural loop area as spring hysteretic energy.",
-    ], x=0.75, y=6.55, w=11.8, h=0.55, size=12)
+        "Left: displacement histories. Centre: total transmitted device moment. Right: hysteretic spring moment only.",
+    ], x=0.75, y=5.45, w=11.8, h=0.75, size=13)
     add_footer(slide, 10)
 
     rd_params = data["rate_dependent_retuned_parameters"]
@@ -317,9 +349,10 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
             f"M_peak change = {convergence['RD_retuned_peak_moment_change_percent']:.4f}%",
             title=True)
     add_bullets(slide, [
-        "Test: 0.02 s vs 0.01 s with the same model parameters.",
+        "Python/Newmark reference check: 0.02 s vs 0.01 s with fixed parameters.",
         "Small changes support numerical convergence.",
-        "They do not validate the physical device.",
+        "OpenSees histories also match the independent solver closely.",
+        "Neither check validates a physical device.",
     ], x=6.95, y=1.75, w=5.6, h=3.35, size=16)
     add_footer(slide, 12)
 
@@ -346,9 +379,9 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
     slide = prs.slides.add_slide(blank)
     add_header(slide, "13 / AI disclosure", "Declare assistance and retain engineering judgment")
     add_bullets(slide, [
-        "AI helped implement Newmark/Newton routines.",
-        "AI helped implement tuning and generated plots.",
-        "AI drafted tests and presentation text.",
+        "AI helped implement the Python reference and OpenSeesPy model.",
+        "AI helped implement tuning, tests, and generated plots.",
+        "AI drafted portions of the explanatory text and presentation.",
         "I reviewed equations, assumptions, residuals, and result interpretation.",
         "Every reported conclusion must be explainable without AI.",
     ], h=4.8)
@@ -477,19 +510,31 @@ def build_study_guide(data, fixed, ri, rd_same, rd_tuned, convergence):
         PageBreak(),
         Paragraph("5. Time-history algorithm", styles["Heading1"]),
         Paragraph(
-            "The implementation uses Newmark average acceleration with beta=1/4 and gamma=1/2.",
+            f"The OpenSeesPy model uses {data['opensees']['engine']}, with the El Centro "
+            "record applied through UniformExcitation. Newmark average acceleration "
+            "uses beta=1/4 and gamma=1/2; Newton iterations enforce global equilibrium.",
             styles["Normal"],
         ),
         Paragraph(
-            "At each step: predict u and theta, evaluate member force and spring moment, "
-            "assemble force and moment residuals, solve a two-variable Newton correction, "
-            "update the plastic state, and repeat until convergence.",
+            "The 2D model places the mass at the top node, connects a massless rigid arm "
+            "to the rotational base spring, and represents member stiffness and damping "
+            "with parallel zero-length elastic and viscous elements. Steel01 models the "
+            "hysteretic base spring. The least-squares tuning loop runs OpenSees for each "
+            "candidate parameter set.",
             styles["Normal"],
         ),
         Paragraph(
             f"Maximum force residual: {data['numerical']['max_equilibrium_force_residual_N']:.2e} N. "
             f"Maximum moment residual: {data['numerical']['max_equilibrium_moment_residual_Nm']:.2e} N m. "
             f"Maximum Newton iterations: {data['numerical']['max_newton_iterations']}.",
+            styles["Normal"],
+        ),
+        Paragraph(
+            "Against the independent Python/Newmark implementation, the OpenSees "
+            f"rate-independent peak displacement differs by "
+            f"{data['opensees']['cross_solver_against_python_newmark']['rate_independent_peak_displacement_difference_percent']:.4f}% "
+            "and the peak device moment by "
+            f"{data['opensees']['cross_solver_against_python_newmark']['rate_independent_peak_device_moment_difference_percent']:.4f}%.",
             styles["Normal"],
         ),
         PageBreak(),
@@ -563,8 +608,9 @@ def build_study_guide(data, fixed, ri, rd_same, rd_tuned, convergence):
         Paragraph("10. AI assistance disclosure", styles["Heading1"]),
         Paragraph(
             "AI help was used to implement the numerical routines, tuning, plots, tests, "
-            "and portions of the explanatory text. All assumptions, equations, residual checks, "
-            "and final conclusions must be reviewed and understood before presentation.",
+            "the OpenSeesPy model, and portions of the explanatory text. All assumptions, "
+            "equations, residual checks, and final conclusions must be reviewed and understood "
+            "before presentation.",
             styles["Normal"],
         ),
         Paragraph(

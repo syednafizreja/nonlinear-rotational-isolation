@@ -1,0 +1,132 @@
+{
+  "engine": "OpenSeesPy 3.8.0",
+  "record": "elcentro_NS.dat",
+  "assumptions": {
+    "mass_kg": 4000.0,
+    "height_m": 5.0,
+    "fixed_base_period_s": 4.0,
+    "fixed_base_damping_ratio": 0.02,
+    "member_representation": "massless rigid arm with parallel elastic spring and viscous dashpot",
+    "base_spring": "Steel01 bilinear kinematic-hardening uniaxial material",
+    "integration": "Newmark average acceleration",
+    "base_rotation": "massless and quasi-static"
+  },
+  "fixed_base": {
+    "peak_top_displacement_m": 0.19783127948826768,
+    "peak_base_moment_kNm": 9.766287101613932,
+    "peak_ground_acceleration_g": 0.34873739
+  },
+  "rate_independent_parameters": {
+    "Ktheta_Nm_per_rad": 350873.36268898996,
+    "My_Nm": 4995.088966098868,
+    "post_yield_ratio": 0.05
+  },
+  "rate_independent_response": {
+    "peak_top_displacement_m": 0.19783127948826792,
+    "peak_top_displacement_time_s": 28.9,
+    "peak_base_moment_kNm": 5.078469292839248,
+    "peak_hysteretic_spring_moment_kNm": 5.078469292839248,
+    "base_moment_reduction_percent": 47.999999999999964,
+    "top_displacement_difference_percent": 1.3322676295501878e-13,
+    "peak_base_rotation_rad": 0.01898888946668828,
+    "peak_base_rotation_deg": 1.0879832240816631,
+    "peak_member_flexural_deformation_m": 0.1028958116623906,
+    "top_displacement_at_record_end_m": -0.07200462789032741,
+    "base_rotation_at_record_end_rad": -0.0037719308564787323,
+    "plastic_dissipation_J": 28.96310582631988,
+    "rotational_dashpot_dissipation_J": 0.0,
+    "structural_viscous_dissipation_J": 63.67405695421209,
+    "max_newton_iterations": 3
+  },
+  "rate_dependent_parameters_same_spring": {
+    "Ktheta_Nm_per_rad": 350873.36268898996,
+    "My_Nm": 4995.088966098868,
+    "Ctheta_Nms_per_rad": 8934.916811396504,
+    "loss_factor": 0.04
+  },
+  "rate_dependent_response_same_spring": {
+    "peak_top_displacement_m": 0.19278674135126783,
+    "peak_top_displacement_time_s": 28.9,
+    "peak_base_moment_kNm": 5.1699761652284675,
+    "peak_hysteretic_spring_moment_kNm": 5.059977497711352,
+    "base_moment_reduction_percent": 47.063033152341994,
+    "top_displacement_difference_percent": -2.5499193808221854,
+    "peak_base_rotation_rad": 0.017934845638101268,
+    "peak_base_rotation_deg": 1.0275909612818164,
+    "peak_member_flexural_deformation_m": 0.10468804647353519,
+    "top_displacement_at_record_end_m": -0.05976384218877047,
+    "base_rotation_at_record_end_rad": -0.003098770218024211,
+    "plastic_dissipation_J": 19.48081164031792,
+    "rotational_dashpot_dissipation_J": 42.58233747396587,
+    "structural_viscous_dissipation_J": 60.031953277152425,
+    "max_newton_iterations": 3
+  },
+  "rate_dependent_retuned_parameters": {
+    "Ktheta_Nm_per_rad": 350501.0479935205,
+    "My_Nm": 4871.280323798619,
+    "Ctheta_Nms_per_rad": 8925.43589552935,
+    "loss_factor": 0.04
+  },
+  "rate_dependent_retuned_response": {
+    "peak_top_displacement_m": 0.1978312794882715,
+    "peak_top_displacement_time_s": 28.9,
+    "peak_base_moment_kNm": 5.078469292839245,
+    "peak_hysteretic_spring_moment_kNm": 4.966339437821652,
+    "base_moment_reduction_percent": 48.0,
+    "top_displacement_difference_percent": 1.9317880628477724e-12,
+    "peak_base_rotation_rad": 0.019322232110371554,
+    "peak_base_rotation_deg": 1.1070823506964478,
+    "peak_member_flexural_deformation_m": 0.10285534143734373,
+    "top_displacement_at_record_end_m": -0.05359925065000122,
+    "base_rotation_at_record_end_rad": -0.001858254676622086,
+    "plastic_dissipation_J": 28.867016752178127,
+    "rotational_dashpot_dissipation_J": 41.84061528143405,
+    "structural_viscous_dissipation_J": 58.61426914552769,
+    "max_newton_iterations": 3
+  },
+  "calibration": {
+    "optimizer": "scipy.optimize.least_squares calling OpenSeesPy for each response evaluation",
+    "rate_independent_residuals": [
+      1.3322676295501878e-15,
+      -3.3306690738754696e-16
+    ],
+    "rate_independent_success": true,
+    "rate_dependent_retuned_residuals": [
+      1.9317880628477724e-14,
+      0.0
+    ],
+    "rate_dependent_retuned_success": true,
+    "targets_met": true
+  },
+  "equilibrium": {
+    "rate_independent_max_force_residual_N": 9.566463177179685e-08,
+    "rate_independent_max_moment_residual_Nm": 1.8189894035458565e-12,
+    "rate_dependent_same_spring_max_force_residual_N": 9.56644043981214e-08,
+    "rate_dependent_same_spring_max_moment_residual_Nm": 1.8189894035458565e-12,
+    "rate_dependent_retuned_max_force_residual_N": 9.566451808495913e-08,
+    "rate_dependent_retuned_max_moment_residual_Nm": 2.7284841053187847e-12,
+    "maximum_newton_iterations": 3
+  },
+  "cross_solver_against_python_newmark": {
+    "fixed_base_peak_displacement_difference_percent": -0.0063436675003081255,
+    "fixed_base_peak_moment_difference_percent": -0.006494989054850464,
+    "rate_independent_peak_displacement_difference_percent": 0.05107787979103939,
+    "rate_independent_peak_device_moment_difference_percent": 0.006520840048418464,
+    "rate_independent_peak_hysteretic_moment_difference_percent": 0.006520840048418464,
+    "rate_independent_max_abs_displacement_history_difference_m": 0.00013411489686995792,
+    "rate_independent_max_abs_device_moment_history_difference_kNm": 0.0033243274762770627,
+    "rate_independent_max_abs_hysteretic_moment_history_difference_kNm": 0.0033243274762770627,
+    "rate_dependent_same_spring_peak_displacement_difference_percent": 0.043058034235365916,
+    "rate_dependent_same_spring_peak_device_moment_difference_percent": 0.006613929441567912,
+    "rate_dependent_same_spring_peak_hysteretic_moment_difference_percent": 0.005395804348173883,
+    "rate_dependent_same_spring_max_abs_displacement_history_difference_m": 0.00011687577649120706,
+    "rate_dependent_same_spring_max_abs_device_moment_history_difference_kNm": 0.0032919500728838783,
+    "rate_dependent_retuned_peak_displacement_difference_percent": 0.04531608527593711,
+    "rate_dependent_retuned_peak_device_moment_difference_percent": 0.006895526187378209,
+    "rate_dependent_retuned_peak_hysteretic_moment_difference_percent": 0.005927058661781004,
+    "rate_dependent_retuned_max_abs_displacement_history_difference_m": 0.00011831110631745079,
+    "rate_dependent_retuned_max_abs_device_moment_history_difference_kNm": 0.003291248673526638
+  },
+  "time_step_s": 0.019999999999999574,
+  "samples": 2688
+}

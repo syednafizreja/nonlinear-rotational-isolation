@@ -9,11 +9,37 @@ import rotational_isolation as model
 class ElCentroDesignTests(unittest.TestCase):
     def setUp(self):
         project = Path(__file__).resolve().parents[1]
+        record_path = project / "ground_motions" / "elcentro_NS.dat"
+        if not record_path.is_file():
+            self.skipTest(
+                "El Centro record is absent. Download it and verify its SHA-256 "
+                "using the instructions in README.md."
+            )
         self.time, self.acceleration = model.read_two_column_record(
-            project / "ground_motions" / "elcentro_NS.dat"
+            record_path
         )
         self.dt = float(np.median(np.diff(self.time)))
         self.fixed = model.fixed_base_newmark(self.acceleration, self.dt)
+
+    def assert_response_integrity(self, response, metrics, ctheta):
+        self.assertLess(response["max_force_residual_N"], 1e-6)
+        self.assertLess(response["max_moment_residual_Nm"], 1e-6)
+        self.assertAlmostEqual(
+            metrics["peak_top_displacement_m"],
+            np.max(np.abs(response["u"])),
+        )
+        self.assertAlmostEqual(
+            metrics["peak_base_moment_kNm"],
+            np.max(np.abs(response["M_device"])) / 1000.0,
+        )
+        self.assertAlmostEqual(
+            metrics["peak_hysteretic_spring_moment_kNm"],
+            np.max(np.abs(response["M_h"])) / 1000.0,
+        )
+        np.testing.assert_allclose(
+            response["M_device"],
+            response["M_h"] + ctheta * response["theta_dot"],
+        )
 
     def test_rate_independent_design_meets_both_targets(self):
         ktheta, my, fit = model.tune_rate_independent(
@@ -35,8 +61,29 @@ class ElCentroDesignTests(unittest.TestCase):
         self.assertLessEqual(
             np.max(np.abs(fit.fun)), model.TUNING_RESIDUAL_TOL
         )
-        self.assertLess(isolated["max_force_residual_N"], 1e-6)
-        self.assertLess(isolated["max_moment_residual_Nm"], 1e-6)
+        self.assert_response_integrity(isolated, metrics, 0.0)
+
+    def test_same_parameter_rate_dependent_branch_has_equilibrium_and_consistent_metrics(self):
+        ktheta, my, _ = model.tune_rate_independent(
+            self.acceleration, self.dt, self.fixed
+        )
+        ctheta = model.RATE_LOSS_FACTOR * ktheta / model.OMEGA_FIXED
+        response = model.isolated_newmark(
+            self.acceleration,
+            self.dt,
+            ktheta,
+            my,
+            model.POST_YIELD_RATIO,
+            ctheta,
+        )
+        metrics = model.response_metrics(
+            self.time, response, self.fixed, self.dt, ctheta, my
+        )
+
+        self.assert_response_integrity(response, metrics, ctheta)
+        self.assertGreater(
+            np.max(np.abs(response["M_device"] - response["M_h"])), 0.0
+        )
 
     def test_retuned_rate_dependent_design_meets_both_targets(self):
         ktheta, my, ctheta, fit = model.tune_rate_dependent(
@@ -63,8 +110,7 @@ class ElCentroDesignTests(unittest.TestCase):
         self.assertLessEqual(
             np.max(np.abs(fit.fun)), model.TUNING_RESIDUAL_TOL
         )
-        self.assertLess(isolated["max_force_residual_N"], 1e-6)
-        self.assertLess(isolated["max_moment_residual_Nm"], 1e-6)
+        self.assert_response_integrity(isolated, metrics, ctheta)
 
 
 class ConstitutiveTests(unittest.TestCase):

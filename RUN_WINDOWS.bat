@@ -1,12 +1,18 @@
 @echo off
 setlocal
+set "EXPECTED_SHA256=FD6E0EC6EC0D8EB8FF01152CE86B8F2A815F18FD95BDC32FC7A655CD70DD45B0"
 if not exist "ground_motions\elcentro_NS.dat" goto missing_record
+set "ACTUAL_SHA256="
+for /f "skip=1 tokens=*" %%H in ('certutil -hashfile "ground_motions\elcentro_NS.dat" SHA256') do if not defined ACTUAL_SHA256 set "ACTUAL_SHA256=%%H"
+if /I not "%ACTUAL_SHA256%"=="%EXPECTED_SHA256%" goto invalid_record
 where.exe uv >nul 2>&1
 if not errorlevel 1 goto use_uv
 goto use_python
 
 :use_uv
 uv run --python 3.12 --with-requirements requirements.txt python rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_elcentro"
+if errorlevel 1 goto failed
+uv run --python 3.12 --with-requirements requirements.txt python opensees_rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_opensees_elcentro"
 if errorlevel 1 goto failed
 goto done
 
@@ -24,6 +30,8 @@ if not exist ".venv\Scripts\python.exe" (
 if errorlevel 1 goto failed
 ".venv\Scripts\python.exe" rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_elcentro"
 if errorlevel 1 goto failed
+".venv\Scripts\python.exe" opensees_rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_opensees_elcentro"
+if errorlevel 1 goto failed
 goto done
 
 :failed
@@ -37,7 +45,14 @@ echo Download and verify it using the "Reproduce the analysis" section in README
 pause
 exit /b 1
 
+:invalid_record
+echo The El Centro record does not match the documented SHA-256 checksum.
+echo Expected: %EXPECTED_SHA256%
+echo Actual:   %ACTUAL_SHA256%
+pause
+exit /b 1
+
 :done
-echo Analysis complete. Results are in results_elcentro.
+echo Analyses complete. Results are in results_elcentro and results_opensees_elcentro.
 pause
 exit /b 0

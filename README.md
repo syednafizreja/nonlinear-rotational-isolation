@@ -7,6 +7,8 @@
   &nbsp;·&nbsp;
   <a href="results_elcentro/results.json">Saved results</a>
   &nbsp;·&nbsp;
+  <a href="results_opensees_elcentro/results.json">OpenSeesPy results</a>
+  &nbsp;·&nbsp;
   <a href="AI_DISCLOSURE.md">AI assistance disclosure</a>
 </p>
 
@@ -20,14 +22,14 @@ Can a nonlinear rotational spring reduce peak base moment by 35-60% while keepin
 
 ## Result
 
-The rate-independent design reduces peak base moment by **48.00%** and matches the fixed-base peak top displacement. The 48% target leaves 13 percentage points above the lower limit and 12 below the upper limit.
+The OpenSeesPy rate-independent design reduces peak base moment by **48.00%** and matches the fixed-base peak top displacement. The 48% target leaves 13 percentage points above the lower limit and 12 below the upper limit.
 
 | Case | Peak top displacement | Peak base moment | Reduction |
 |---|---:|---:|---:|
-| Fixed base | 0.19784 m | 9.76692 kN m | Reference |
-| Rate-independent spring | 0.19784 m | 5.07880 kN m | 48.00% |
-| Rate-dependent, same spring | 0.19280 m | 5.17041 kN m | 47.06% |
-| Rate-dependent, retuned | 0.19784 m | 5.07880 kN m | 48.00% |
+| Fixed base | 0.197831 m | 9.766287 kN m | Reference |
+| Rate-independent spring | 0.197831 m | 5.078469 kN m | 48.00% |
+| Rate-dependent, same spring | 0.192787 m | 5.169976 kN m | 47.06% |
+| Rate-dependent, retuned | 0.197831 m | 5.078469 kN m | 48.00% |
 
 The same-spring dashpot case isolates the effect of rate dependence. Its peak displacement is 2.55% below the fixed-base value. Retuning the spring and dashpot restores the displacement target.
 
@@ -61,6 +63,8 @@ M_iso = bilinear_kinematic(theta, history)
 ```
 
 The base coordinate has no rotational inertia, so its moment equilibrium is quasi-static. The rate-independent spring uses bilinear kinematic hardening with a 5% post-yield tangent. The rate-dependent version adds a linear rotational dashpot in parallel. It is not a Perzyna model.
+
+The response histories distinguish the hysteretic spring moment, `M_h`, from the total device moment, `M_device = M_h + c_theta*theta_dot`. Transmitted-moment and performance metrics use `M_device`; the spring moment-rotation plot and its yield limits use `M_h`. CSV histories include both components.
 
 The solver uses Newmark average acceleration and Newton iterations. Bounded least squares tunes spring stiffness and yield moment to match the fixed-base peak displacement and target 48% moment reduction. The code checks the final residuals directly and uses a deterministic alternate starting point if needed.
 
@@ -118,7 +122,7 @@ second bounded retuning of `Ktheta` and `My` with the same two targets.
     </td>
     <td width="50%" valign="top">
       <img src="results_elcentro/05_moment_vs_rotation.png" width="100%" alt="Spring moment against base rotation under the El Centro record">
-      <sub>Rate-independent spring moment-rotation history.</sub>
+      <sub>Hysteretic spring moment-rotation history; the dashpot moment is excluded.</sub>
     </td>
   </tr>
 </table>
@@ -137,7 +141,47 @@ The eight saved response figures and full metrics are in [`results_elcentro`](re
 | Retuned rate-dependent peak displacement change when halving the time step | 0.0432% |
 | Retuned rate-dependent peak moment change when halving the time step | 0.0172% |
 
-The tests cover spring yield and unloading, both tuned design targets, and equilibrium residuals.
+The tests cover spring yield and unloading, both tuned design targets, equilibrium residuals for all three isolated response branches, and consistency between reported peak metrics and response arrays. Record-dependent tests are clearly skipped when the optional El Centro file is absent; the remaining tests still run.
+
+### OpenSeesPy implementation
+
+`opensees_rotational_isolation.py` independently builds and solves the model in
+OpenSeesPy. A massless rigid arm connects the base rotation to the member
+deformation; parallel zero-length elastic and viscous elements represent the
+member, and a `Steel01` zero-length rotational spring represents the
+rate-independent hysteresis. The rate-dependent cases add a parallel
+rotational `Viscous` element. The 4,000 kg mass is assigned to the top node and
+the record is applied with `UniformExcitation`. OpenSees performs the time
+integration; bounded least squares calls OpenSees for each calibration
+evaluation. Lagrange multipliers enforce the beam rigid-link constraints.
+
+The script runs the fixed-base reference, calibrates the rate-independent
+spring, runs the same-parameter rate-dependent comparison, and retunes the
+rate-dependent case. It writes `results.json`, response histories, and a
+comparison figure ([view it](results_opensees_elcentro/opensees_comparison.png)).
+OpenSees material stresses are stored separately as
+hysteretic spring moment and total device moment. The script also compares its
+time histories against the existing Newmark solver using the same parameters.
+
+```powershell
+uv run --python 3.12 --with-requirements requirements.txt python opensees_rotational_isolation.py --record ground_motions\elcentro_NS.dat --out results_opensees_elcentro
+```
+
+OpenSeesPy is listed in `requirements.txt`; no separate OpenSees executable is
+required. The parity test uses a deterministic synthetic input and checks
+fixed-base, rate-independent, and rate-dependent histories, along with force
+and moment equilibrium.
+
+The checked-in OpenSeesPy 3.8.0 run above uses the checksum-verified El
+Centro record. Its rate-independent parameters are Ktheta = 350.873 kN m/rad,
+My = 4.995 kN m, and a 5% post-yield tangent ratio. Both OpenSees calibration
+loops meet the displacement and moment targets. Across all three isolated
+branches, the maximum
+reported force-equilibrium residual is `9.57e-8 N`, the maximum
+moment-equilibrium residual is `2.73e-12 N m`, and the maximum Newton count is
+3. Against the independent Python/Newmark solver, peak displacement differs by
+less than 0.052% and peak total-device and hysteretic-spring moments by less
+than 0.007% across all three isolated branches.
 
 For the interview submission, [AI assistance and declared scope](AI_DISCLOSURE.md)
 documents which parts were supported by AI and which conclusions require your
@@ -160,11 +204,12 @@ From the repository root, install [uv](https://docs.astral.sh/uv/), then run the
 ```powershell
 uv run --python 3.12 --with-requirements requirements.txt python -m unittest discover -s tests -v
 uv run --python 3.12 --with-requirements requirements.txt python rotational_isolation.py --record ground_motions\elcentro_NS.dat --out results_elcentro
+uv run --python 3.12 --with-requirements requirements.txt python opensees_rotational_isolation.py --record ground_motions\elcentro_NS.dat --out results_opensees_elcentro
 uv run --python 3.12 python scripts/make_readme_board.py
 uv run --python 3.12 --with-requirements requirements.txt python scripts/build_interview_materials.py
 ```
 
-`RUN_WINDOWS.bat` checks for the downloaded record and then runs the analysis. It uses `uv` or Python 3.12.
+`RUN_WINDOWS.bat` checks the downloaded record's SHA-256 against the documented checksum before running both the Python reference and OpenSeesPy analyses. It uses `uv` or Python 3.12.
 
 ## Limits
 
