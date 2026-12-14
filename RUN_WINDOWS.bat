@@ -10,9 +10,15 @@ if not errorlevel 1 goto use_uv
 goto use_python
 
 :use_uv
+uv run --python 3.12 --with-requirements requirements.txt python -m unittest discover -s tests -v
+if errorlevel 1 goto failed
 uv run --python 3.12 --with-requirements requirements.txt python rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_elcentro"
 if errorlevel 1 goto failed
 uv run --python 3.12 --with-requirements requirements.txt python opensees_rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_opensees_elcentro"
+if errorlevel 1 goto failed
+uv run --python 3.12 --with-requirements requirements.txt python scripts\make_readme_board.py
+if errorlevel 1 goto failed
+uv run --python 3.12 --with-requirements requirements.txt python scripts\build_interview_materials.py
 if errorlevel 1 goto failed
 goto done
 
@@ -28,9 +34,15 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 goto failed
+".venv\Scripts\python.exe" -m unittest discover -s tests -v
+if errorlevel 1 goto failed
 ".venv\Scripts\python.exe" rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_elcentro"
 if errorlevel 1 goto failed
 ".venv\Scripts\python.exe" opensees_rotational_isolation.py --record "ground_motions\elcentro_NS.dat" --out "results_opensees_elcentro"
+if errorlevel 1 goto failed
+".venv\Scripts\python.exe" scripts\make_readme_board.py
+if errorlevel 1 goto failed
+".venv\Scripts\python.exe" scripts\build_interview_materials.py
 if errorlevel 1 goto failed
 goto done
 
@@ -53,6 +65,6 @@ pause
 exit /b 1
 
 :done
-echo Analyses complete. Results are in results_elcentro and results_opensees_elcentro.
+echo Tests, analyses, and presentation materials are complete.
 pause
 exit /b 0

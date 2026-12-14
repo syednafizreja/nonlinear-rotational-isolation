@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -299,6 +300,56 @@ def _peak_difference_percent(first: np.ndarray | float,
     return 100.0 * (first_peak / second_peak - 1.0)
 
 
+def _parameter_sensitivity(ag: np.ndarray, dt: float, fixed: dict,
+                           ktheta: float, my: float,
+                           alpha: float = reference_model.POST_YIELD_RATIO,
+                           perturbation: float = 0.2) -> list[dict]:
+    if not 0.0 < perturbation < 1.0:
+        raise ValueError("Sensitivity perturbation must be between 0 and 1.")
+
+    fixed_displacement = float(np.max(np.abs(fixed["u"])))
+    fixed_moment = float(np.max(np.abs(fixed["M"])))
+    cases = [("baseline", "none", 1.0, ktheta, my, alpha)]
+    for parameter, parameter_index in (
+        ("Ktheta", 0), ("My", 1), ("alpha", 2),
+    ):
+        for factor in (1.0 - perturbation, 1.0 + perturbation):
+            values = [ktheta, my, alpha]
+            values[parameter_index] *= factor
+            suffix = f"{100.0 * (factor - 1.0):+g}%"
+            cases.append((
+                f"{parameter}_{suffix}", parameter, factor, *values,
+            ))
+
+    rows = []
+    for name, varied_parameter, factor, case_ktheta, case_my, case_alpha in cases:
+        response = run_opensees(
+            ag, dt, case_ktheta, case_my, alpha=case_alpha,
+        )
+        peak_displacement = float(np.max(np.abs(response["u"])))
+        peak_moment = float(np.max(np.abs(response["M_device"])))
+        reduction = 100.0 * (1.0 - peak_moment / fixed_moment)
+        rows.append({
+            "case": name,
+            "varied_parameter": varied_parameter,
+            "factor": factor,
+            "Ktheta_Nm_per_rad": case_ktheta,
+            "My_Nm": case_my,
+            "post_yield_ratio": case_alpha,
+            "peak_top_displacement_m": peak_displacement,
+            "top_displacement_difference_percent":
+                100.0 * (peak_displacement / fixed_displacement - 1.0),
+            "peak_base_moment_kNm": peak_moment / 1000.0,
+            "base_moment_reduction_percent": reduction,
+            "within_35_60_percent_moment_reduction":
+                35.0 <= reduction <= 60.0,
+            "max_force_residual_N": response["max_force_residual_N"],
+            "max_moment_residual_Nm": response["max_moment_residual_Nm"],
+            "max_newton_iterations": int(np.max(response["iterations"])),
+        })
+    return rows
+
+
 def _max_history_difference(first: np.ndarray, second: np.ndarray) -> float:
     return float(np.max(np.abs(first - second)))
 
@@ -445,6 +496,9 @@ def main() -> None:
                 rd_retuned["M_device"], python_rd_retuned["M_device"],
             ) / 1000.0,
     }
+    sensitivity_rows = _parameter_sensitivity(
+        acceleration, dt, fixed, ktheta, my,
+    )
     result = {
         "engine": f"OpenSeesPy {ops.version()}",
         "record": args.record.name,
@@ -505,6 +559,17 @@ def main() -> None:
             )),
         },
         "cross_solver_against_python_newmark": cross_solver,
+        "parameter_sensitivity": {
+            "method": "one-factor-at-a-time; parameters are not retuned",
+            "relative_perturbation_fraction": 0.2,
+            "baseline_parameters": {
+                "Ktheta_Nm_per_rad": ktheta,
+                "My_Nm": my,
+                "post_yield_ratio": reference_model.POST_YIELD_RATIO,
+            },
+            "moment_reduction_range_percent": [35.0, 60.0],
+            "cases": sensitivity_rows,
+        },
         "time_step_s": dt,
         "samples": len(time),
     }
@@ -513,6 +578,14 @@ def main() -> None:
     (args.out / "results.json").write_text(
         json.dumps(result, indent=2), encoding="utf-8",
     )
+    with (args.out / "parameter_sensitivity.csv").open(
+        "w", newline="", encoding="utf-8",
+    ) as sensitivity_file:
+        writer = csv.DictWriter(
+            sensitivity_file, fieldnames=sensitivity_rows[0].keys(),
+        )
+        writer.writeheader()
+        writer.writerows(sensitivity_rows)
     histories = [time, acceleration / reference_model.G]
     headers = ["time_s", "ag_g"]
     for label, response in (

@@ -163,6 +163,21 @@ OpenSees material stresses are stored separately as
 hysteretic spring moment and total device moment. The script also compares its
 time histories against the existing Newmark solver using the same parameters.
 
+Each recorded-motion run also performs a one-factor-at-a-time sensitivity
+study around the calibrated rate-independent design. It varies rotational
+stiffness, yield moment, and post-yield ratio independently by +/-20%, without
+retuning the other parameters. The JSON summary and
+[`parameter_sensitivity.csv`](results_opensees_elcentro/parameter_sensitivity.csv)
+report displacement difference, moment reduction, equilibrium residuals, and
+whether each case remains in the required 35-60% moment-reduction interval.
+These cases use the same El Centro record and do not establish robustness
+across earthquakes.
+On this record, every perturbed case remains within the moment-reduction
+interval, but a +/-20% stiffness change produces a 21.60-23.27% top-displacement
+mismatch. The design therefore needs tight stiffness calibration to meet both
+targets; the moment-reduction target alone is less sensitive in this range.
+The presentation and study guide include this sensitivity finding.
+
 ```powershell
 uv run --python 3.12 --with-requirements requirements.txt python opensees_rotational_isolation.py --record ground_motions\elcentro_NS.dat --out results_opensees_elcentro
 ```
@@ -209,7 +224,7 @@ uv run --python 3.12 python scripts/make_readme_board.py
 uv run --python 3.12 --with-requirements requirements.txt python scripts/build_interview_materials.py
 ```
 
-`RUN_WINDOWS.bat` checks the downloaded record's SHA-256 against the documented checksum before running both the Python reference and OpenSeesPy analyses. It uses `uv` or Python 3.12.
+On Windows, run `RUN_WINDOWS.bat` from the repository root. It checks the record's SHA-256, runs the tests and both analyses, then rebuilds the README graphic, presentation, and study guide. It uses `uv` or Python 3.12.
 
 ## Limits
 
@@ -221,3 +236,4 @@ The 2% damping ratio describes the fixed-base oscillator. The isolated system ad
 
 - Newmark, N. M. (1959). "A Method of Computation for Structural Dynamics." *Journal of the Engineering Mechanics Division*, 85(EM3), 67-94. [doi:10.1061/JMCEA3.0000098](https://doi.org/10.1061/JMCEA3.0000098).
 - Vibrationdata, [El Centro Earthquake Page](https://www.vibrationdata.com/elcentro.htm). The recording instrument sat on a substation building floor, not at a free-field site. The source warns that soil-structure interaction may have under-represented high-frequency motion. See [`ground_motions/SOURCE.txt`](ground_motions/SOURCE.txt) for record details and the expected checksum.
+- See [`docs/ground-motion-data-policy.md`](docs/ground-motion-data-policy.md) for the record-access and redistribution constraints behind the one-record scope.

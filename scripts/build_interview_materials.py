@@ -87,6 +87,37 @@ def load_results():
     return data, fixed, ri, rd_same, rd_tuned, convergence
 
 
+def sensitivity_summary(data):
+    cases = data["opensees"]["parameter_sensitivity"]["cases"]
+    stiffness_cases = [
+        case for case in cases if case["varied_parameter"] == "Ktheta"
+    ]
+    return {
+        "minimum_moment_reduction_percent": min(
+            case["base_moment_reduction_percent"] for case in cases
+        ),
+        "maximum_moment_reduction_percent": max(
+            case["base_moment_reduction_percent"] for case in cases
+        ),
+        "minimum_stiffness_displacement_difference_percent": min(
+            case["top_displacement_difference_percent"]
+            for case in stiffness_cases
+        ),
+        "maximum_stiffness_displacement_difference_percent": max(
+            case["top_displacement_difference_percent"]
+            for case in stiffness_cases
+        ),
+        "minimum_stiffness_moment_reduction_percent": min(
+            case["base_moment_reduction_percent"]
+            for case in stiffness_cases
+        ),
+        "maximum_stiffness_moment_reduction_percent": max(
+            case["base_moment_reduction_percent"]
+            for case in stiffness_cases
+        ),
+    }
+
+
 def set_text(shape, text, size, color=WHITE, bold=False, align=PP_ALIGN.LEFT):
     frame = shape.text_frame
     frame.clear()
@@ -154,6 +185,7 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
     blank = prs.slide_layouts[6]
+    sensitivity = sensitivity_summary(data)
 
     slide = prs.slides.add_slide(blank)
     slide.background.fill.solid()
@@ -275,10 +307,14 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
             "r2 = 1 - M_peak/M_fixed_peak - 0.48",
             title=True)
     add_bullets(slide, [
-        "Optimization: bounded scipy least_squares calls OpenSeesPy in log coordinates.",
-        "Two deterministic starting points.",
-        "48% is deliberately between 35% and 60%.",
-        "A successful optimizer status is not sufficient; check physical residuals.",
+        "Bounded least-squares calls OpenSeesPy in log coordinates from two starting points.",
+        "The 48% target is inside the allowed band; acceptance checks the physical residuals.",
+        f"Unretuned K_theta +/-20%: moment reduction "
+        f"{sensitivity['minimum_stiffness_moment_reduction_percent']:.2f}-"
+        f"{sensitivity['maximum_stiffness_moment_reduction_percent']:.2f}%, "
+        f"but displacement changes "
+        f"{sensitivity['minimum_stiffness_displacement_difference_percent']:.2f}-"
+        f"{sensitivity['maximum_stiffness_displacement_difference_percent']:.2f}%.",
     ], y=4.35, w=11.8, h=2.1, size=15)
     add_footer(slide, 8)
 
@@ -380,9 +416,9 @@ def build_presentation(data, fixed, ri, rd_same, rd_tuned, convergence):
     add_header(slide, "13 / AI disclosure", "Declare assistance and retain engineering judgment")
     add_bullets(slide, [
         "AI helped implement the Python reference and OpenSeesPy model.",
-        "AI helped implement tuning, tests, and generated plots.",
+        "AI helped implement tuning, sensitivity analysis, tests, and plots.",
         "AI drafted portions of the explanatory text and presentation.",
-        "I reviewed equations, assumptions, residuals, and result interpretation.",
+        "I must be able to explain the equations, assumptions, residuals, and results.",
         "Every reported conclusion must be explainable without AI.",
     ], h=4.8)
     add_box(slide, 7.15, 1.75, 5.35, 2.15,
@@ -435,6 +471,7 @@ def build_study_guide(data, fixed, ri, rd_same, rd_tuned, convergence):
     styles["Heading2"].fontName = font
     ri_params = data["rate_independent_parameters"]
     rd_params = data["rate_dependent_retuned_parameters"]
+    sensitivity = sensitivity_summary(data)
 
     story = [
         Paragraph("Nonlinear Rotational Isolation", styles["Title"]),
@@ -552,6 +589,18 @@ def build_study_guide(data, fixed, ri, rd_same, rd_tuned, convergence):
             "result directly instead of treating a successful status as sufficient.",
             styles["Normal"],
         ),
+        Paragraph(
+            "The unretuned one-factor study varies K_theta, M_y, and the post-yield ratio "
+            "by plus or minus 20%. Every case remains in the required moment-reduction band "
+            f"({sensitivity['minimum_moment_reduction_percent']:.2f}-"
+            f"{sensitivity['maximum_moment_reduction_percent']:.2f}%). For K_theta, "
+            f"the moment reduction is {sensitivity['minimum_stiffness_moment_reduction_percent']:.2f}-"
+            f"{sensitivity['maximum_stiffness_moment_reduction_percent']:.2f}%, while top "
+            f"displacement differs by {sensitivity['minimum_stiffness_displacement_difference_percent']:.2f}-"
+            f"{sensitivity['maximum_stiffness_displacement_difference_percent']:.2f}%. "
+            "These are same-record sensitivities, not cross-earthquake validation.",
+            styles["Normal"],
+        ),
         PageBreak(),
         Paragraph("7. Rate-independent and rate-dependent results", styles["Heading1"]),
         Paragraph(
@@ -607,7 +656,7 @@ def build_study_guide(data, fixed, ri, rd_same, rd_tuned, convergence):
         PageBreak(),
         Paragraph("10. AI assistance disclosure", styles["Heading1"]),
         Paragraph(
-            "AI help was used to implement the numerical routines, tuning, plots, tests, "
+            "AI help was used to implement the numerical routines, tuning, sensitivity analysis, plots, tests, "
             "the OpenSeesPy model, and portions of the explanatory text. All assumptions, "
             "equations, residual checks, and final conclusions must be reviewed and understood "
             "before presentation.",

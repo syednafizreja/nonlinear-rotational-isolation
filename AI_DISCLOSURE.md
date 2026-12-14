@@ -11,12 +11,16 @@ AI-generated or AI-assisted work:
 - Implemented the OpenSeesPy 2D topology, including the rigid arm,
   `Steel01` rotational spring, `Viscous` dashpots, and `UniformExcitation`.
 - Implemented the bounded least-squares parameter tuning.
+- Added the unretuned, one-factor sensitivity analysis for rotational
+  stiffness, yield moment, and post-yield ratio.
 - Connected the tuning loop to OpenSeesPy and added a cross-solver comparison
   against the Python/Newmark implementation.
 - Generated time-history and constitutive-response plots.
 - Prepared unit tests for the fixed-base tuning targets, spring unloading,
   and OpenSees/Newmark response parity.
 - Reviewed numerical residuals and half-step convergence.
+- Checked primary-source data-access terms and documented why the repository
+  does not claim multi-record validation or redistribute additional records.
 - Drafted portions of the README and this disclosure.
 - Rebuilt the interview presentation and candidate study guide from the saved
   verified Python and OpenSeesPy results.
