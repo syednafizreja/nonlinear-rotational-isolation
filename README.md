@@ -6,6 +6,8 @@
   <a href="Candidate_Study_Guide.pdf">Study guide</a>
   &nbsp;·&nbsp;
   <a href="results_elcentro/results.json">Saved results</a>
+  &nbsp;·&nbsp;
+  <a href="AI_DISCLOSURE.md">AI assistance disclosure</a>
 </p>
 
 # Nonlinear rotational isolation
@@ -159,6 +161,7 @@ From the repository root, install [uv](https://docs.astral.sh/uv/), then run the
 uv run --python 3.12 --with-requirements requirements.txt python -m unittest discover -s tests -v
 uv run --python 3.12 --with-requirements requirements.txt python rotational_isolation.py --record ground_motions\elcentro_NS.dat --out results_elcentro
 uv run --python 3.12 python scripts/make_readme_board.py
+uv run --python 3.12 --with-requirements requirements.txt python scripts/build_interview_materials.py
 ```
 
 `RUN_WINDOWS.bat` checks for the downloaded record and then runs the analysis. It uses `uv` or Python 3.12.

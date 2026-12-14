@@ -12,6 +12,8 @@ AI-generated or AI-assisted work:
 - Prepared unit tests for the fixed-base tuning targets and spring unloading.
 - Reviewed numerical residuals and half-step convergence.
 - Drafted portions of the README and this disclosure.
+- Rebuilt the interview presentation and candidate study guide from the saved
+  verified results.
 
 Parts still requiring my review and interpretation:
 
